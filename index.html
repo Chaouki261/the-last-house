@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>THE LAST HOUSE</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#050505;color:#f3efe6;font-family:Tahoma,Arial,sans-serif;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3}
+#topbar{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;gap:10px}
+#brand{letter-spacing:4px;font-weight:bold;font-size:15px;background:rgba(10,10,12,.75);border:1px solid rgba(255,255,255,.15);padding:8px 12px;border-radius:10px}
+#mission{background:rgba(17,17,20,.82);border:1px solid rgba(255,255,255,.18);padding:8px 12px;border-radius:10px;font-size:12px;max-width:52vw}
+#stats{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px}
+.pill{background:rgba(15,15,18,.8);border:1px solid rgba(255,255,255,.15);padding:5px 10px;border-radius:999px;font-size:11px}
+#hint{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.72);padding:6px 14px;border-radius:999px;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4}
+#hint.show{opacity:1}
+#controls{position:fixed;bottom:14px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:4}
+#pad{display:grid;grid-template-columns:52px 52px 52px;gap:5px;pointer-events:auto}
+#pad button{width:52px;height:52px;padding:0;font-size:16px}
+#actions{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+button{background:rgba(24,24,28,.88);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:12px;padding:11px 14px;font-size:13px;touch-action:none;cursor:pointer}
+button:active{transform:scale(.96);background:#3a1818}
+#look{position:fixed;right:0;top:18%;width:48%;height:54%;z-index:2;touch-action:none}
+#start,#note,#end{position:fixed;inset:0;background:rgba(4,4,6,.94);z-index:10;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px}
+#note,#end{display:none}
+.card{background:rgba(18,16,15,.96);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:24px;max-width:420px;width:100%}
+#paper{background:#cbb68d;color:#251d13;border-radius:12px;padding:22px;max-width:390px;width:100%;line-height:1.9}
+#paper h2,#paper p{color:#251d13}
+h1{margin:0 0 8px;letter-spacing:4px;font-size:30px}
+.sub{color:#b7afa2;font-size:12px;letter-spacing:2px;margin-bottom:14px}
+.desc{line-height:1.9;color:#ddd6c8;font-size:14px;margin:0 0 18px}
+.btn-primary{background:#7a1f1f;border-color:#c45c5c;font-size:16px;padding:13px 26px;width:100%}
+.row{display:flex;gap:8px;margin-top:10px}
+.row button{flex:1}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div id="topbar">
+    <div id="brand">THE LAST HOUSE</div>
+    <div id="mission">المرحلة 1: ابحث عن المفتاح</div>
+  </div>
+  <div id="stats">
+    <div class="pill" id="st-stage">المرحلة: 1 / 3</div>
+    <div class="pill" id="st-key">المفتاح: لا</div>
+    <div class="pill" id="st-bat">البطارية: 100%</div>
+  </div>
+  <div id="hint"></div>
+  <div id="controls">
+    <div id="pad">
+      <div></div><button data-k="f">▲</button><div></div>
+      <button data-k="l">◀</button>
+      <button data-k="b">▼</button>
+      <button data-k="r">▶</button>
+    </div>
+    <div id="actions">
+      <button id="flash">المصباح ON</button>
+      <button id="use">تفاعل</button>
+    </div>
+  </div>
+</div>
+
+<div id="look"></div>
+
+<div id="start">
+  <div class="card">
+    <h1>THE LAST HOUSE</h1>
+    <div class="sub">CHAPTER 01 • APK READY EDITION</div>
+    <p class="desc">استيقظت داخل منزل مهجور من 3 مراحل.<br>اجمع المفتاح، اقرأ الرسالة، وافتح باب الممر دون أن يمسك بك الظل.</p>
+    <button class="btn-primary" id="begin">ابدأ اللعبة</button>
+    <div class="row">
+      <button id="resumeBtn">متابعة الحفظ</button>
+      <button id="resetBtn">مسح الحفظ</button>
+    </div>
+  </div>
+</div>
+
+<div id="note">
+  <div id="paper">
+    <h2>رسالة قديمة</h2>
+    <p>إذا كنت تقرأ هذه الرسالة، فهذا يعني أنك عدت.</p>
+    <p>الكيان يتحرك كلما اقتربت من نهاية الممر، وبطارية المصباح تستهلك مع الوقت.</p>
+    <button id="closeNote" style="width:100%;margin-top:8px">إغلاق</button>
+  </div>
+</div>
+
+<div id="end">
+  <div class="card">
+    <h2 id="endTitle">النهاية</h2>
+    <p class="desc" id="endDesc">لقد نجوت من المنزل الأخير.</p>
+    <button class="btn-primary" id="restartBtn">إعادة اللعب</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const SAVE_KEY = 'last_house_save_v1';
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07080b);
+scene.fog = new THREE.FogExp2(0x07080b, 0.05);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 45);
+camera.position.set(0, 1.65, 6.2);
+camera.rotation.order = 'YXZ';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x7c8ea3, 0x19110a, 0.35));
+const flashlight = new THREE.SpotLight(0xffe5bf, 65, 16, Math.PI / 7, 0.55, 1.2);
+flashlight.castShadow = true;
+scene.add(flashlight);
+scene.add(flashlight.target);
+
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x4b453d, roughness: 0.95 });
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x332218, roughness: 0.88 });
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x26211b, roughness: 0.95 });
+const metalMat = new THREE.MeshStandardMaterial({ color: 0xb7ab92, metalness: 0.75, roughness: 0.35 });
+
+const obstacles = [];
+function cube(name, x, y, z, w, h, d, mat, solid = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.name = name;
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  if (solid) obstacles.push(new THREE.Box3().setFromObject(m));
+  return m;
+}
+
+cube('floor', 0, -0.15, 0, 12, 0.3, 18, floorMat, false);
+cube('ceiling', 0, 3.2, 0, 12, 0.2, 18, wallMat, false);
+cube('back', 0, 1.5, -9, 12, 3, 0.25, wallMat);
+cube('left', -6, 1.5, 0, 0.25, 3, 18, wallMat);
+cube('right', 6, 1.5, 0, 0.25, 3, 18, wallMat);
+cube('frontleft', -4.3, 1.5, 9, 3.4, 3, 0.25, wallMat);
+cube('frontright', 4.3, 1.5, 9, 3.4, 3, 0.25, wallMat);
+cube('fronttop', 0, 2.7, 9, 5.2, 0.6, 0.25, wallMat);
+cube('partition1', -2.8, 1.5, 1, 0.2, 3, 6, wallMat);
+cube('partition2', 2.8, 1.5, -4, 0.2, 3, 5, wallMat);
+
+cube('cabinet', -4.7, 1, -5.8, 1.4, 2, 0.7, woodMat);
+cube('table', 4.3, 0.85, 4.4, 1.5, 0.12, 1, woodMat);
+for (const x of [3.7, 4.9]) for (const z of [4, 4.8]) cube('leg', x, 0.4, z, 0.1, 0.8, 0.1, woodMat, false);
+cube('chair', 3, 0.5, 4, 0.7, 0.12, 0.7, woodMat);
+
+const doorGroup = new THREE.Group();
+doorGroup.position.set(0, 0, -8.8);
+scene.add(doorGroup);
+const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.6, 0.12), woodMat);
+doorMesh.position.set(0.85, 1.3, 0);
+doorGroup.add(doorMesh);
+const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), metalMat);
+knob.position.set(1.5, 1.25, 0.12);
+doorGroup.add(knob);
+const doorBox = new THREE.Box3(new THREE.Vector3(-0.9, 0, -9.1), new THREE.Vector3(0.9, 2.7, -8.5));
+
+const keyGroup = new THREE.Group();
+keyGroup.position.set(-4.7, 2.12, -5.8);
+scene.add(keyGroup);
+keyGroup.add(new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 20), metalMat));
+const stem = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 0.04), metalMat);
+stem.position.x = 0.2;
+keyGroup.add(stem);
+
+const paper = cube('paper', 4.3, 0.97, 4.3, 0.4, 0.025, 0.3, new THREE.MeshStandardMaterial({ color: 0xc6b18a }), false);
+
+const ghost = new THREE.Group();
+ghost.position.set(0, 0, -6.2);
+scene.add(ghost);
+const ghostMat = new THREE.MeshBasicMaterial({ color: 0xd0c9be, transparent: true, opacity: 0 });
+const gBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.9, 4, 8), ghostMat);
+gBody.position.y = 1.2;
+const gHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), ghostMat);
+gHead.position.y = 1.9;
+ghost.add(gBody, gHead);
+
+// Web Audio صوت رعب بسيط
+let audioCtx = null;
+function beep(freq = 120, dur = 0.14, vol = 0.04) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (_) {}
+}
+
+let state = { started: false, stage: 1, hasKey: false, readNote: false, doorOpen: false, flashOn: true, battery: 100, ghostActive: false };
+let yaw = 0, pitch = 0, hintTimer = null;
+const movement = { f: false, b: false, l: false, r: false };
+const turning = { left: false, right: false };
+
+const missionEl = document.getElementById('mission');
+const hintEl = document.getElementById('hint');
+
+function say(msg, ms = 2200) {
+  clearTimeout(hintTimer);
+  if (!msg) { hintEl.classList.remove('show'); return; }
+  hintEl.textContent = msg;
+  hintEl.classList.add('show');
+  hintTimer = setTimeout(() => hintEl.classList.remove('show'), ms);
+}
+
+function saveGame() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, x: camera.position.x, z: camera.position.z, yaw }));
+}
+
+function syncHUD() {
+  document.getElementById('st-stage').textContent = `المرحلة: ${state.stage} / 3`;
+  document.getElementById('st-key').textContent = `المفتاح: ${state.hasKey ? 'نعم' : 'لا'}`;
+  document.getElementById('st-bat').textContent = `البطارية: ${Math.max(0, Math.round(state.battery))}%`;
+  if (!state.hasKey) missionEl.textContent = `المرحلة ${state.stage}: ابحث عن المفتاح فوق الخزانة`;
+  else if (!state.readNote) missionEl.textContent = `المرحلة ${state.stage}: اقرأ الرسالة على الطاولة`;
+  else if (!state.doorOpen) missionEl.textContent = `المرحلة ${state.stage}: افتح باب نهاية الممر`;
+  else missionEl.textContent = `المرحلة ${state.stage}: اخرج عبر الباب`;
+}
+
+function endGame(title, desc) {
+  state.started = false;
+  document.getElementById('endTitle').textContent = title;
+  document.getElementById('endDesc').textContent = desc;
+  document.getElementById('end').style.display = 'flex';
+}
+
+function nextStage() {
+  if (state.stage < 3) {
+    state.stage += 1;
+    state.hasKey = false;
+    state.readNote = false;
+    state.doorOpen = false;
+    state.ghostActive = true;
+    state.battery = Math.min(100, state.battery + 30);
+    doorGroup.rotation.y = 0;
+    scene.add(keyGroup);
+    camera.position.set(0, 1.65, 6.2);
+    yaw = 0; pitch = 0;
+    beep(240, 0.25, 0.06);
+    say(`بدأت المرحلة ${state.stage} — الخطر أسرع!`, 3000);
+    syncHUD();
+    saveGame();
+  } else {
+    localStorage.removeItem(SAVE_KEY);
+    endGame('نجوت من المنزل الأخير!', 'أنهيت المراحل الثلاث وخرجت من الكابوس.');
+  }
+}
+
+function interact() {
+  if (!state.started) return;
+  if (!state.hasKey && camera.position.distanceTo(keyGroup.position) < 2.3) {
+    state.hasKey = true;
+    scene.remove(keyGroup);
+    beep(520, 0.14, 0.05);
+    say('وجدت المفتاح الصدئ!');
+    syncHUD(); saveGame(); return;
+  }
+  if (!state.readNote && camera.position.distanceTo(paper.position) < 2.3) {
+    state.readNote = true;
+    state.ghostActive = true;
+    document.getElementById('note').style.display = 'flex';
+    beep(170, 0.2, 0.05);
+    syncHUD(); saveGame(); return;
+  }
+  if (camera.position.distanceTo(doorGroup.position) < 2.8) {
+    if (!state.hasKey) { say('الباب مغلق! تحتاج إلى المفتاح.'); return; }
+    state.doorOpen = !state.doorOpen;
+    doorGroup.rotation.y = state.doorOpen ? -Math.PI / 2 : 0;
+    beep(110, 0.22, 0.06);
+    say(state.doorOpen ? 'الباب مفتوح! تقدّم للخروج.' : 'أغلقت الباب.');
+    syncHUD(); saveGame(); return;
+  }
+  say('لا يوجد شيء للتفاعل هنا.');
+}
+
+document.getElementById('use').onclick = interact;
+document.getElementById('begin').onclick = () => {
+  state.started = true;
+  document.getElementById('start').style.display = 'none';
+  syncHUD(); say('استكشف الغرف بحذر.');
+};
+document.getElementById('resumeBtn').onclick = () => {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) { say('لا يوجد حفظ سابق.'); return; }
+  const d = JSON.parse(raw);
+  Object.assign(state, d, { started: true });
+  camera.position.set(d.x ?? 0, 1.65, d.z ?? 6.2);
+  yaw = d.yaw ?? 0;
+  if (state.hasKey) scene.remove(keyGroup);
+  if (state.doorOpen) doorGroup.rotation.y = -Math.PI / 2;
+  document.getElementById('start').style.display = 'none';
+  syncHUD(); say('تم استرجاع الحفظ.');
+};
+document.getElementById('resetBtn').onclick = () => { localStorage.removeItem(SAVE_KEY); say('تم مسح الحفظ.'); };
+document.getElementById('closeNote').onclick = () => { document.getElementById('note').style.display = 'none'; };
+document.getElementById('restartBtn').onclick = () => location.reload();
+document.getElementById('flash').onclick = () => {
+  if (state.battery <= 0 && !state.flashOn) { say('البطارية فارغة!'); return; }
+  state.flashOn = !state.flashOn;
+  flashlight.visible = state.flashOn && state.battery > 0;
+  document.getElementById('flash').textContent = state.flashOn ? 'المصباح ON' : 'المصباح OFF';
+};
+
+document.querySelectorAll('[data-k]').forEach(btn => {
+  const k = btn.dataset.k;
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); movement[k] = true; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, () => movement[k] = false));
+});
+
+const lookEl = document.getElementById('look');
+let looking = false, lx = 0, ly = 0;
+lookEl.addEventListener('pointerdown', e => { looking = true; lx = e.clientX; ly = e.clientY; lookEl.setPointerCapture(e.pointerId); });
+lookEl.addEventListener('pointermove', e => {
+  if (!looking) return;
+  yaw -= (e.clientX - lx) * 0.0065;
+  pitch = Math.max(-1.05, Math.min(1.05, pitch - (e.clientY - ly) * 0.0045));
+  lx = e.clientX; ly = e.clientY;
+});
+['pointerup', 'pointercancel'].forEach(ev => lookEl.addEventListener(ev, () => looking = false));
+
+addEventListener('keydown', e => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') movement.f = true;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') movement.b = true;
+  if (e.code === 'KeyA') movement.l = true;
+  if (e.code === 'KeyD') movement.r = true;
+  if (e.code === 'ArrowLeft') turning.left = true;
+  if (e.code === 'ArrowRight') turning.right = true;
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyF') document.getElementById('flash').click();
+});
+addEventListener('keyup', e => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') movement.f = false;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') movement.b = false;
+  if (e.code === 'KeyA') movement.l = false;
+  if (e.code === 'KeyD') movement.r = false;
+  if (e.code === 'ArrowLeft') turning.left = false;
+  if (e.code === 'ArrowRight') turning.right = false;
+});
+
+function blocked(x, z) {
+  const r = 0.28;
+  const hitWall = obstacles.some(b => x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z);
+  const hitDoor = !state.doorOpen && x + r > doorBox.min.x && x - r < doorBox.max.x && z + r > doorBox.min.z && z - r < doorBox.max.z;
+  return hitWall || hitDoor;
+}
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.04);
+
+  keyGroup.rotation.y += dt * 1.6;
+  keyGroup.position.y = 2.12 + Math.sin(performance.now() * 0.004) * 0.05;
+
+  if (state.started) {
+    if (turning.left) yaw += 2.1 * dt;
+    if (turning.right) yaw -= 2.1 * dt;
+
+    const speed = 2.6 * dt;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const delta = new THREE.Vector3();
+    if (movement.f) delta.add(fwd);
+    if (movement.b) delta.sub(fwd);
+    if (movement.r) delta.add(right);
+    if (movement.l) delta.sub(right);
+
+    if (delta.lengthSq() > 0) {
+      delta.normalize().multiplyScalar(speed);
+      const nx = camera.position.x + delta.x;
+      const nz = camera.position.z + delta.z;
+      if (!blocked(nx, camera.position.z)) camera.position.x = nx;
+      if (!blocked(camera.position.x, nz)) camera.position.z = nz;
+    }
+
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    flashlight.position.copy(camera.position);
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    flashlight.target.position.copy(camera.position).add(dir.multiplyScalar(4));
+
+    if (state.flashOn && state.battery > 0) {
+      state.battery = Math.max(0, state.battery - dt * 1.2);
+      if (state.battery === 0) { flashlight.visible = false; state.flashOn = false; document.getElementById('flash').textContent = 'المصباح OFF'; }
+      syncHUD();
+    }
+
+    if (state.ghostActive) {
+      const gSpeed = (0.35 + state.stage * 0.22) * dt;
+      const toPlayer = new THREE.Vector3().subVectors(camera.position, ghost.position);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      if (dist > 0.7) ghost.position.addScaledVector(toPlayer.normalize(), gSpeed);
+      ghost.lookAt(camera.position.x, 0, camera.position.z);
+      ghostMat.opacity = Math.min(0.88, 0.25 + (1 / Math.max(1.5, dist)) * 1.2);
+      if (dist < 1.05) endGame('أمسك بك الظل!', 'حاول إطفاء المصباح والابتعاد عن الممر في المحاولة القادمة.');
+    }
+
+    if (state.doorOpen && camera.position.z < -9.2) nextStage();
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
