@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.thelasthouse",
+  "appName": "THE LAST HOUSE",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
