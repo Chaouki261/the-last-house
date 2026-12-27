@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>THE LAST HOUSE | الفصل الأول</title>
+<style>
+  :root {
+    --blood: #a81c1c;
+    --blood-glow: rgba(168, 28, 28, 0.65);
+    --gold: #d4b26a;
+    --glass: rgba(12, 12, 15, 0.68);
+    --border: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #030304; color: #f2f2f2;
+    font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  canvas#gameCanvas { display: block; width: 100%; height: 100%; }
+
+  /* تأثيرات الشاشة: الحواف المظلمة + نبض الخطر الأحمر + حبيبات الفيلم */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(circle at center, transparent 42%, rgba(0,0,0,0.88) 100%);
+    transition: background 0.15s ease;
+  }
+  #dangerOverlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0;
+    background: radial-gradient(circle at center, transparent 25%, rgba(155, 10, 10, 0.85) 100%);
+    transition: opacity 0.12s linear;
+  }
+  #grain {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0.04;
+    background-image: repeating-radial-gradient(circle at 0 0, transparent 0, #fff 1px, transparent 2px);
+    background-size: 6px 6px;
+  }
+
+  /* واجهة اللعب HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; display: none; }
+
+  #topBar {
+    position: absolute; top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  #missionBox {
+    background: var(--glass); border: 1px solid var(--border);
+    border-right: 3px solid var(--blood); border-radius: 10px;
+    padding: 9px 14px; backdrop-filter: blur(8px);
+    max-width: 65vw; box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+  }
+  #missionLabel { font-size: 10px; color: var(--gold); letter-spacing: 1px; font-weight: 700; }
+  #missionText { font-size: 13px; margin-top: 2px; font-weight: 600; color: #f5f5f5; }
+
+  #statusBars {
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+  }
+  .barWrap {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 99px; padding: 4px 10px; backdrop-filter: blur(8px);
+  }
+  .barLabel { font-size: 11px; color: #ddd; font-weight: 600; }
+  .barTrack {
+    width: 68px; height: 6px; background: rgba(255,255,255,0.12);
+    border-radius: 99px; overflow: hidden;
+  }
+  .barFill { height: 100%; width: 100%; border-radius: 99px; transition: width 0.1s linear; }
+  #batteryFill { background: linear-gradient(90deg, #e0a938, #ffe28a); }
+  #staminaFill { background: linear-gradient(90deg, #3ea6e0, #8be0ff); }
+
+  /* زر كتم الصوت */
+  #muteBtn {
+    pointer-events: auto; background: var(--glass); border: 1px solid var(--border);
+    color: #fff; border-radius: 50%; width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; cursor: pointer; backdrop-filter: blur(8px);
+  }
+
+  /* مؤشر التصويب Crosshair */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; width: 6px; height: 6px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55); z-index: 4; pointer-events: none;
+    box-shadow: 0 0 8px rgba(0,0,0,0.8);
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  #crosshair.active {
+    width: 14px; height: 14px; background: transparent;
+    border: 2px solid var(--gold); box-shadow: 0 0 12px var(--gold);
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+
+  /* الرسائل السينمائية المؤقتة */
+  #toast {
+    position: fixed; bottom: 26%; left: 50%; transform: translateX(-50%);
+    text-align: center; font-size: 15px; font-weight: 600; color: #f7ecd2;
+    text-shadow: 0 2px 10px #000, 0 0 20px rgba(0,0,0,0.95);
+    padding: 8px 18px; max-width: 88vw; z-index: 5; pointer-events: none;
+    background: rgba(0,0,0,0.45); border-radius: 8px; opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #toast.show { opacity: 1; }
+
+  /* منطقة تحريك الكاميرا باللمس */
+  #lookZone {
+    position: fixed; right: 0; top: 12%; width: 52%; height: 68%;
+    z-index: 3; touch-action: none; display: none;
+  }
+
+  /* عصا التحكم الافتراضية Virtual Joystick */
+  #joystickBase {
+    position: fixed; bottom: max(22px, env(safe-area-inset-bottom));
+    left: max(22px, env(safe-area-inset-left));
+    width: 118px; height: 118px; border-radius: 50%;
+    background: rgba(20, 20, 25, 0.42);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(4px); z-index: 5;
+    pointer-events: auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joystickKnob {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.6), rgba(140,140,150,0.4));
+    border: 1px solid rgba(255,255,255,0.5);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    pointer-events: none; transform: translate(0, 0);
+  }
+
+  /* أزرار الأكشن للهاتف */
+  #actionButtons {
+    position: fixed; bottom: max(22px, env(safe-area-inset-bottom));
+    right: max(18px, env(safe-area-inset-right));
+    display: flex; flex-direction: column; gap: 10px; align-items: flex-end;
+    z-index: 6; pointer-events: auto;
+  }
+  .actionRow { display: flex; gap: 10px; }
+  .hudBtn {
+    background: var(--glass); color: #f5f5f5; border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px 16px; font-size: 13px; font-weight: 700;
+    backdrop-filter: blur(8px); cursor: pointer; touch-action: none;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.6); min-width: 72px; text-align: center;
+    transition: transform 0.1s, background 0.15s, border-color 0.15s;
+  }
+  .hudBtn:active, .hudBtn.pressed {
+    transform: scale(0.93); background: rgba(168, 28, 28, 0.72); border-color: #e05a5a;
+  }
+  #useBtn {
+    display: none; background: linear-gradient(135deg, rgba(168, 130, 48, 0.9), rgba(110, 78, 20, 0.92));
+    border-color: var(--gold); color: #fff; padding: 14px 22px; font-size: 15px;
+    box-shadow: 0 0 18px rgba(212, 178, 106, 0.45);
+    animation: pulseGold 1.4s infinite;
+  }
+  @keyframes pulseGold {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+
+  /* الشاشات الكاملة (البداية، الرسالة، الفوز، الموت) */
+  .overlayScreen {
+    position: fixed; inset: 0; z-index: 20; display: flex;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: radial-gradient(circle at center, rgba(22, 8, 8, 0.92), #020203 85%);
+  }
+  .screenCard { max-width: 440px; width: 100%; position: relative; z-index: 2; }
+  .titleMain {
+    font-size: clamp(32px, 8vw, 52px); letter-spacing: 6px; margin: 0;
+    color: #f5f5f5; font-weight: 900;
+    text-shadow: 0 0 28px var(--blood-glow), 0 4px 12px #000;
+  }
+  .chapterTag {
+    color: #d64545; letter-spacing: 3px; font-size: 12px; font-weight: 800;
+    margin: 8px 0 20px; text-transform: uppercase;
+  }
+  .storyText { color: #c7c7cc; line-height: 2; font-size: 14px; margin-bottom: 26px; }
+  .primaryBtn {
+    background: linear-gradient(135deg, #8f1d1d, #4a0d0d);
+    color: #fff; border: 1px solid #c94747; border-radius: 14px;
+    padding: 16px 44px; font-size: 18px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 0 28px rgba(168, 28, 28, 0.5), 0 8px 20px rgba(0,0,0,0.7);
+    transition: transform 0.15s, box-shadow 0.2s;
+  }
+  .primaryBtn:active { transform: scale(0.95); }
+  .controlsHint { font-size: 11px; color: #7a7a82; margin-top: 20px; line-height: 1.8; }
+
+  /* نافذة الرسالة القديمة */
+  #noteScreen { display: none; background: rgba(0,0,0,0.88); backdrop-filter: blur(5px); }
+  #paperCard {
+    background: linear-gradient(145deg, #d8c6a0, #b89f72);
+    color: #241b11; padding: 30px 26px; border-radius: 10px;
+    max-width: 360px; width: 100%; border: 2px solid #8a7047;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.95), inset 0 0 40px rgba(90, 60, 20, 0.25);
+    line-height: 2; text-align: center;
+  }
+  #paperCard h2 { margin: 0 0 12px; color: #4d1414; font-size: 20px; }
+  #paperCard p { margin: 8px 0; font-size: 15px; font-weight: 600; }
+  #closeNoteBtn {
+    margin-top: 18px; background: #2e2216; color: #f5ebd6; border: 1px solid #6b5338;
+    border-radius: 10px; padding: 10px 30px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+
+  #gameOverScreen { display: none; background: radial-gradient(circle, rgba(95, 6, 6, 0.92), #050000 80%); }
+  #winScreen { display: none; background: radial-gradient(circle, rgba(25, 38, 45, 0.95), #030608 85%); }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div id="vignette"></div>
+<div id="dangerOverlay"></div>
+<div id="grain"></div>
+<div id="crosshair"></div>
+<div id="toast"></div>
+<div id="lookZone"></div>
+
+<!-- واجهة اللعب HUD -->
+<div id="hud">
+  <div id="topBar">
+    <div id="missionBox">
+      <div id="missionLabel">المهمة الحالية</div>
+      <div id="missionText">استكشف المنزل وابحث عن المفتاح الذهبي</div>
+    </div>
+    <div id="statusBars">
+      <div class="barWrap">
+        <span class="barLabel">البطارية</span>
+        <div class="barTrack"><div id="batteryFill" class="barFill"></div></div>
+      </div>
+      <div class="barWrap">
+        <span class="barLabel">اللياقة</span>
+        <div class="barTrack"><div id="staminaFill" class="barFill"></div></div>
+      </div>
+      <button id="muteBtn" aria-label="كتم الصوت">🔊</button>
+    </div>
+  </div>
+
+  <div id="joystickBase"><div id="joystickKnob"></div></div>
+
+  <div id="actionButtons">
+    <button id="useBtn" class="hudBtn">تفاعل [E]</button>
+    <div class="actionRow">
+      <button id="sprintBtn" class="hudBtn">جري</button>
+      <button id="flashBtn" class="hudBtn">مصباح: ON</button>
+    </div>
+  </div>
+</div>
+
+<!-- شاشة البداية السينمائية -->
+<div id="startScreen" class="overlayScreen">
+  <div class="screenCard">
+    <h1 class="titleMain">THE LAST HOUSE</h1>
+    <div class="chapterTag">CHAPTER 01 : THE ARRIVAL</div>
+    <p class="storyText">
+      استيقظت داخل منزل مهجور في منتصف الليل.<br>
+      الظلام يبتلع الممرات... وهناك شيء يتربص بك.<br>
+      اعثر على المفتاح، اقرأ التحذير، واهرب قبل أن يمسك بك.
+    </p>
+    <button id="startBtn" class="primaryBtn">ابدأ اللعبة</button>
+    <div class="controlsHint">
+      الهاتف: عصا اليسار للحركة • السحب يميناً للنظر • أزرار الشاشة للتفاعل<br>
+      الحاسوب: WASD للحركة • Shift للجري • E للتفاعل • F للمصباح • الأسهم للنظر
+    </div>
+  </div>
+</div>
+
+<!-- شاشة الرسالة القديمة -->
+<div id="noteScreen" class="overlayScreen">
+  <div id="paperCard">
+    <h2>رسالة قديمة</h2>
+    <p>إذا كنت تقرأ هذه الكلمات، فقد تأخرت كثيراً...</p>
+    <p>الباب الرئيسي في نهاية الممر هو طريقك الوحيد للخروج.</p>
+    <p style="color:#6e1212;">لقد سمعك الآن. اهرب ولا تنظر خلفك!</p>
+    <button id="closeNoteBtn">إغلاق والهرب</button>
+  </div>
+</div>
+
+<!-- شاشة الخسارة -->
+<div id="gameOverScreen" class="overlayScreen">
+  <div class="screenCard">
+    <h1 class="titleMain" style="color:#e63939;">لقد أمسك بك</h1>
+    <div class="chapterTag">GAME OVER</div>
+    <p class="storyText">ابتلعك الظلام داخل المنزل الأخير... هل تجرؤ على المحاولة مجدداً؟</p>
+    <button class="primaryBtn restartBtn">إعادة اللعب</button>
+  </div>
+</div>
+
+<!-- شاشة الفوز -->
+<div id="winScreen" class="overlayScreen">
+  <div class="screenCard">
+    <h1 class="titleMain" style="color:#d4b26a;">نجوت!</h1>
+    <div class="chapterTag" style="color:#8be0ff;">CHAPTER 01 COMPLETE</div>
+    <p class="storyText">تمكنت من فتح الباب والهروب من المنزل الأخير... لكن الكابوس لم ينتهِ بعد.</p>
+    <button class="primaryBtn restartBtn" style="background:linear-gradient(135deg,#2a6f82,#143842);border-color:#8be0ff;">اللعب مرة أخرى</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+/* ============================================================================
+   1. نظام الخامات الإجرائية (Procedural Canvas Textures)
+   لا يعتمد على أي روابط خارجية - يعمل 100% أوفلاين داخل ملف الـ APK
+============================================================================ */
+function createCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  return tex;
+}
+
+// خامة الجدران القديمة المتشققة
+const wallTex = createCanvasTex(256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#3f3a33';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1600; i++) {
+    const shade = 40 + Math.random() * 35;
+    ctx.fillStyle = `rgba(${shade},${shade - 4},${shade - 9},0.35)`;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 6, 3 + Math.random() * 6);
+  }
+  // بقع رطوبة وشقوق
+  ctx.strokeStyle = 'rgba(20,16,14,0.55)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 10; i++) {
+    ctx.beginPath();
+    let x = Math.random() * w, y = Math.random() * h;
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 5; s++) {
+      x += (Math.random() - 0.5) * 35;
+      y += Math.random() * 25;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}, 2, 1);
+
+// خامة الأرضية الخشبية الواقعية
+const floorTex = createCanvasTex(256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#291c12';
+  ctx.fillRect(0, 0, w, h);
+  const planks = 6;
+  const ph = h / planks;
+  for (let i = 0; i < planks; i++) {
+    const y = i * ph;
+    const base = 36 + (i % 2) * 8 + Math.random() * 6;
+    ctx.fillStyle = `rgb(${base + 14}, ${base}, ${base - 12})`;
+    ctx.fillRect(0, y + 1, w, ph - 2);
+    for (let g = 0; g < 18; g++) {
+      ctx.fillStyle = 'rgba(12,8,4,0.22)';
+      ctx.fillRect(0, y + Math.random() * ph, w, 1.5);
+    }
+    ctx.fillStyle = '#120b06';
+    ctx.fillRect(0, y, w, 2);
+  }
+}, 4, 6);
+
+// خامة السقف الخرساني المتآكل
+const ceilingTex = createCanvasTex(256, 256, (ctx, w, h) => {
+  ctx.fillStyle = '#242322';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1200; i++) {
+    const v = 25 + Math.random() * 28;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.4)`;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 5, 5);
+  }
+}, 4, 6);
+
+// خامة الخشب القديم للأبواب والأثاث
+const woodTex = createCanvasTex(128, 128, (ctx, w, h) => {
+  ctx.fillStyle = '#3d2618';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 80; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(20,10,5,0.3)' : 'rgba(85,55,35,0.25)';
+    ctx.fillRect(Math.random() * w, 0, 2 + Math.random() * 3, h);
+  }
+});
+
+/* ============================================================================
+   2. نظام الصوتيات الإجرائية (Web Audio API) - بدون ملفات خارجية
+============================================================================ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.droneStarted = false;
+  }
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx && !this.droneStarted) this.startAmbient();
+  }
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.masterGain) this.masterGain.gain.value = this.muted ? 0 : 0.7;
+    return this.muted;
+  }
+  startAmbient() {
+    this.droneStarted = true;
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.muted ? 0 : 0.7;
+    this.masterGain.connect(this.ctx.destination);
+
+    // أمبيانس رعب منخفض مستمر
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc1.type = 'sawtooth'; osc1.frequency.value = 42;
+    osc2.type = 'triangle'; osc2.frequency.value = 56;
+    filter.type = 'lowpass'; filter.frequency.value = 110;
+    gain.gain.value = 0.08;
+    osc1.connect(filter); osc2.connect(filter);
+    filter.connect(gain); gain.connect(this.masterGain);
+    osc1.start(); osc2.start();
+  }
+  playFootstep(sprinting) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(sprinting ? 95 : 75, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.08);
+    gain.gain.setValueAtTime(sprinting ? 0.16 : 0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain); gain.connect(this.masterGain);
+    osc.start(now); osc.stop(now + 0.1);
+  }
+  playPickup() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [520, 780, 1040].forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + idx * 0.06);
+      gain.gain.setValueAtTime(0.12, now + idx * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+      osc.connect(gain); gain.connect(this.masterGain);
+      osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.26);
+    });
+  }
+  playDoor() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.6);
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    osc.connect(gain); gain.connect(this.masterGain);
+    osc.start(now); osc.stop(now + 0.68);
+  }
+  playHeartbeat() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const beat = (delay, vol) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(58, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(28, now + delay + 0.14);
+      gain.gain.setValueAtTime(vol, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.16);
+      osc.connect(gain); gain.connect(this.masterGain);
+      osc.start(now + delay); osc.stop(now + delay + 0.18);
+    };
+    beat(0, 0.26);
+    beat(0.22, 0.18);
+  }
+  playScare() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [180, 235, 310, 620].forEach(f => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.linearRampToValueAtTime(f * 0.65, now + 0.8);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+      osc.connect(gain); gain.connect(this.masterGain);
+      osc.start(now); osc.stop(now + 0.88);
+    });
+  }
+}
+const sfx = new SoundEngine();
+
+/* ============================================================================
+   3. إعداد المشهد والغرف والإضاءة (Three.js)
+============================================================================ */
+const canvas = document.getElementById('gameCanvas');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x040507);
+scene.fog = new THREE.FogExp2(0x040507, 0.068);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 40);
+camera.position.set(0, 1.65, 7.2);
+camera.rotation.order = 'YXZ';
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+// إضاءة محيطية خافتة جداً
+scene.add(new THREE.HemisphereLight(0x556677, 0x110c08, 0.28));
+
+// لمبة معلقة تومض في الممر الرئيسي
+const hallLight = new THREE.PointLight(0xffb86c, 18, 11, 1.8);
+hallLight.position.set(0, 2.8, 0);
+scene.add(hallLight);
+
+const hallBulb = new THREE.Mesh(
+  new THREE.SphereGeometry(0.08, 8, 8),
+  new THREE.MeshBasicMaterial({ color: 0xffd296 })
+);
+hallBulb.position.set(0, 2.9, 0);
+scene.add(hallBulb);
+
+// مصباح يدوي احترافي
+const flashlight = new THREE.SpotLight(0xfff0d4, 70, 18, Math.PI / 6.2, 0.52, 1.15);
+flashlight.castShadow = true;
+scene.add(flashlight);
+scene.add(flashlight.target);
+
+// المواد
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 0.04, roughness: 0.95 });
+const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 0.03, roughness: 0.9 });
+const ceilingMat = new THREE.MeshStandardMaterial({ map: ceilingTex, roughness: 1 });
+const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.85 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6be63, metalness: 0.88, roughness: 0.22, emissive: 0x3b2c0a });
+const batteryMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71, metalness: 0.5, roughness: 0.3, emissive: 0x0e4f28 });
+
+const obstacles = [];
+function buildBox(x, y, z, w, h, d, mat, solid = true, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = solid;
+  m.receiveShadow = true;
+  parent.add(m);
+  if (solid) obstacles.push(new THREE.Box3().setFromObject(m));
+  return m;
+}
+
+// الأرضية والسقف
+buildBox(0, -0.15, 0, 14, 0.3, 20, floorMat, false);
+buildBox(0, 3.2, 0, 14, 0.2, 20, ceilingMat, false);
+
+// الجدران الخارجية
+buildBox(-7, 1.55, 0, 0.3, 3.2, 20, wallMat);
+buildBox(7, 1.55, 0, 0.3, 3.2, 20, wallMat);
+buildBox(0, 1.55, 10, 14, 3.2, 0.3, wallMat);
+
+// الجدار الخلفي مع فتحة الباب الرئيسي
+buildBox(-4.0, 1.55, -10, 6.2, 3.2, 0.3, wallMat);
+buildBox(4.0, 1.55, -10, 6.2, 3.2, 0.3, wallMat);
+buildBox(0, 2.85, -10, 1.85, 0.6, 0.3, wallMat);
+
+// جدران داخلية لتقسيم المنزل لغرف وممرات
+buildBox(-3.0, 1.55, 2.5, 0.25, 3.2, 7, wallMat);   // غرفة المعيشة / يسار
+buildBox(3.0, 1.55, -3.0, 0.25, 3.2, 6, wallMat);   // غرفة الخزانة / يمين
+
+// أثاث غرفة المعيشة (طاولة وكرسي)
+buildBox(4.6, 0.85, 4.6, 1.8, 0.12, 1.1, woodMat);
+[3.85, 5.35].forEach(x => [4.18, 5.02].forEach(z => buildBox(x, 0.42, z, 0.1, 0.84, 0.1, woodMat, false)));
+buildBox(3.2, 0.48, 4.6, 0.7, 0.1, 0.7, woodMat);
+buildBox(3.2, 0.98, 4.92, 0.7, 0.95, 0.08, woodMat);
+
+// خزانة قديمة في الجهة اليسرى البعيدة
+buildBox(-5.2, 1.0, -5.8, 1.6, 2.0, 0.8, woodMat);
+
+// الباب الرئيسي
+const doorGroup = new THREE.Group();
+doorGroup.position.set(-0.9, 0, -9.9);
+scene.add(doorGroup);
+const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 0.14), woodMat);
+doorMesh.position.set(0.9, 1.3, 0);
+doorGroup.add(doorMesh);
+const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), goldMat);
+doorKnob.position.set(1.55, 1.25, 0.12);
+doorGroup.add(doorKnob);
+const doorBox = new THREE.Box3(new THREE.Vector3(-0.95, 0, -10.15), new THREE.Vector3(0.95, 2.6, -9.65));
+const doorCenter = new THREE.Vector3(0, 1.3, -9.85);
+
+// المفتاح الذهبي فوق الخزانة
+const keyGroup = new THREE.Group();
+keyGroup.position.set(-5.2, 2.15, -5.8);
+scene.add(keyGroup);
+const kRing = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.032, 10, 20), goldMat);
+const kStem = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.05, 0.05), goldMat);
+kStem.position.x = 0.22;
+const kBit = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.05), goldMat);
+kBit.position.set(0.35, -0.06, 0);
+keyGroup.add(kRing, kStem, kBit);
+
+// الرسالة القديمة فوق الطاولة
+const paperMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.45, 0.02, 0.34),
+  new THREE.MeshStandardMaterial({ color: 0xe6d4aa, emissive: 0x241d0f, roughness: 0.9 })
+);
+paperMesh.position.set(4.6, 0.93, 4.5);
+scene.add(paperMesh);
+
+// بطارية إضافية للمصباح
+const batteryGroup = new THREE.Group();
+batteryGroup.position.set(-1.8, 0.35, 3.8);
+scene.add(batteryGroup);
+const batBody = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.26, 14), batteryMat);
+const batCap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.06, 10), goldMat);
+batCap.position.y = 0.16;
+batteryGroup.add(batBody, batCap);
+
+// الكيان الغامض (Shadow Entity) بعيون مضيئة حمراء
+const ghost = new THREE.Group();
+ghost.position.set(0, 0, -6.5);
+scene.add(ghost);
+const ghostMat = new THREE.MeshBasicMaterial({ color: 0x0d0d10, transparent: true, opacity: 0.0 });
+const gBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 1.15, 6, 10), ghostMat);
+gBody.position.y = 1.1;
+const gHead = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), ghostMat);
+gHead.position.y = 1.95;
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: 0.0 });
+const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+eyeL.position.set(-0.09, 1.97, 0.23);
+const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+eyeR.position.set(0.09, 1.97, 0.23);
+ghost.add(gBody, gHead, eyeL, eyeR);
+
+/* ============================================================================
+   4. متغيرات حالة اللعبة والواجهة
+============================================================================ */
+let state = 'menu'; // menu, playing, paused, win, gameover
+let hasKey = false, readNote = false, hasBattery = false, doorOpen = false;
+let ghostActive = false, scarePlayed = false;
+let flashOn = true, battery = 100, stamina = 100;
+let yaw = 0, pitch = 0, walkBob = 0, stepTimer = 0, heartTimer = 0;
+
+const keys = { f: false, b: false, l: false, r: false, sprint: false, turnL: false, turnR: false };
+let joyX = 0, joyY = 0;
+
+const hud = document.getElementById('hud');
+const lookZone = document.getElementById('lookZone');
+const missionText = document.getElementById('missionText');
+const batteryFill = document.getElementById('batteryFill');
+const staminaFill = document.getElementById('staminaFill');
+const crosshair = document.getElementById('crosshair');
+const toast = document.getElementById('toast');
+const useBtn = document.getElementById('useBtn');
+const flashBtn = document.getElementById('flashBtn');
+const dangerOverlay = document.getElementById('dangerOverlay');
+
+let toastTimer = null;
+function showToast(msg, duration = 2600) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), duration);
+}
+
+/* ============================================================================
+   5. بدء اللعبة وإعادة التشغيل
+============================================================================ */
+function startGame() {
+  sfx.init();
+  hasKey = false; readNote = false; hasBattery = false; doorOpen = false;
+  ghostActive = false; scarePlayed = false;
+  flashOn = true; battery = 100; stamina = 100;
+  yaw = 0; pitch = 0; walkBob = 0;
+  camera.position.set(0, 1.65, 7.2);
+  doorGroup.rotation.y = 0;
+  keyGroup.visible = true;
+  batteryGroup.visible = true;
+  ghost.position.set(0, 0, -6.5);
+  ghostMat.opacity = 0; eyeMat.opacity = 0;
+  dangerOverlay.style.opacity = 0;
+  flashlight.visible = true;
+  flashBtn.textContent = 'مصباح: ON';
+  missionText.textContent = 'استكشف المنزل وابحث عن المفتاح الذهبي';
+
+  document.querySelectorAll('.overlayScreen').forEach(el => el.style.display = 'none');
+  hud.style.display = 'block';
+  lookZone.style.display = 'block';
+  state = 'playing';
+  showToast('ابحث عن المفتاح الذهبي فوق الخزانة والرسالة فوق الطاولة.', 3400);
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.querySelectorAll('.restartBtn').forEach(btn => btn.addEventListener('click', startGame));
+
+document.getElementById('closeNoteBtn').addEventListener('click', () => {
+  document.getElementById('noteScreen').style.display = 'none';
+  state = 'playing';
+  ghostActive = true;
+  if (!scarePlayed) {
+    scarePlayed = true;
+    sfx.playScare();
+  }
+  showToast('تحذير: الكيان الغامض يتحرك الآن! افتح الباب واهرب!', 3500);
+});
+
+document.getElementById('muteBtn').addEventListener('click', () => {
+  sfx.init();
+  const muted = sfx.toggleMute();
+  document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
+});
+
+function toggleFlashlight() {
+  if (battery <= 0 && !flashOn) {
+    showToast('نفدت بطارية المصباح! ابحث عن بطارية خضراء.');
+    return;
+  }
+  flashOn = !flashOn;
+  flashlight.visible = flashOn;
+  flashBtn.textContent = flashOn ? 'مصباح: ON' : 'مصباح: OFF';
+}
+flashBtn.addEventListener('click', toggleFlashlight);
+
+/* ============================================================================
+   6. نظام التفاعل الذكي (Context-Sensitive Interaction)
+============================================================================ */
+let currentTarget = null;
+
+function checkInteractable() {
+  const pos = camera.position;
+  if (!hasKey && pos.distanceTo(keyGroup.position) < 2.5) return 'key';
+  if (!readNote && pos.distanceTo(paperMesh.position) < 2.5) return 'note';
+  if (!hasBattery && pos.distanceTo(batteryGroup.position) < 2.3) return 'battery';
+  if (pos.distanceTo(doorCenter) < 2.8) return 'door';
+  return null;
+}
+
+function interact() {
+  if (state !== 'playing') return;
+  const target = checkInteractable();
+  if (target === 'key') {
+    hasKey = true;
+    keyGroup.visible = false;
+    sfx.playPickup();
+    missionText.textContent = readNote ? 'اذهب للباب الرئيسي في نهاية الممر وافتحه!' : 'اقرأ الرسالة القديمة فوق الطاولة';
+    showToast('حصلت على المفتاح الذهبي الصدئ!');
+  } else if (target === 'battery') {
+    hasBattery = true;
+    batteryGroup.visible = false;
+    battery = Math.min(100, battery + 65);
+    sfx.playPickup();
+    showToast('تم شحن المصباح ببطارية إضافية!');
+  } else if (target === 'note') {
+    readNote = true;
+    sfx.playPickup();
+    state = 'paused';
+    missionText.textContent = hasKey ? 'اهرب عبر الباب في نهاية الممر!' : 'ابحث عن المفتاح ثم افتح الباب الرئيسي';
+    document.getElementById('noteScreen').style.display = 'flex';
+  } else if (target === 'door') {
+    if (!hasKey) {
+      showToast('الباب مغلق! أحتاج إلى المفتاح الذهبي.');
+      return;
+    }
+    doorOpen = true;
+    doorGroup.rotation.y = -Math.PI / 2;
+    sfx.playDoor();
+    missionText.textContent = 'اخرج عبر الباب للنجاة!';
+    showToast('الباب انفتح... اركض إلى الخارج!');
+  }
+}
+useBtn.addEventListener('click', interact);
+
+/* ============================================================================
+   7. التحكم الاحترافي: عصا تحكم (Virtual Joystick) + سحب الكاميرا + لوحة المفاتيح
+============================================================================ */
+const joyBase = document.getElementById('joystickBase');
+const joyKnob = document.getElementById('joystickKnob');
+let joyId = null;
+
+joyBase.addEventListener('pointerdown', e => {
+  joyId = e.pointerId;
+  joyBase.setPointerCapture(e.pointerId);
+  updateJoystick(e);
+});
+joyBase.addEventListener('pointermove', e => {
+  if (e.pointerId === joyId) updateJoystick(e);
+});
+function resetJoystick() {
+  joyId = null; joyX = 0; joyY = 0;
+  joyKnob.style.transform = 'translate(0px, 0px)';
+}
+joyBase.addEventListener('pointerup', resetJoystick);
+joyBase.addEventListener('pointercancel', resetJoystick);
+
+function updateJoystick(e) {
+  const rect = joyBase.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxR = rect.width * 0.36;
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  joyX = dx / maxR;
+  joyY = dy / maxR;
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+// تحريك الكاميرا باللمس على اليمين
+let lookId = null, lastLX = 0, lastLY = 0;
+lookZone.addEventListener('pointerdown', e => {
+  lookId = e.pointerId;
+  lastLX = e.clientX; lastLY = e.clientY;
+  lookZone.setPointerCapture(e.pointerId);
+});
+lookZone.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookId) return;
+  yaw -= (e.clientX - lastLX) * 0.0055;
+  pitch -= (e.clientY - lastLY) * 0.0042;
+  pitch = Math.max(-1.05, Math.min(1.05, pitch));
+  lastLX = e.clientX; lastLY = e.clientY;
+});
+lookZone.addEventListener('pointerup', () => lookId = null);
+lookZone.addEventListener('pointercancel', () => lookId = null);
+
+// زر الجري
+const sprintBtn = document.getElementById('sprintBtn');
+sprintBtn.addEventListener('pointerdown', e => { e.preventDefault(); keys.sprint = true; sprintBtn.classList.add('pressed'); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+  sprintBtn.addEventListener(ev, () => { keys.sprint = false; sprintBtn.classList.remove('pressed'); })
+);
+
+// لوحة المفاتيح للحاسوب
+document.addEventListener('keydown', e => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.f = true;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.b = true;
+  if (e.code === 'KeyA') keys.l = true;
+  if (e.code === 'KeyD') keys.r = true;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.sprint = true;
+  if (e.code === 'ArrowLeft') keys.turnL = true;
+  if (e.code === 'ArrowRight') keys.turnR = true;
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyF') toggleFlashlight();
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.f = false;
+  if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.b = false;
+  if (e.code === 'KeyA') keys.l = false;
+  if (e.code === 'KeyD') keys.r = false;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.sprint = false;
+  if (e.code === 'ArrowLeft') keys.turnL = false;
+  if (e.code === 'ArrowRight') keys.turnR = false;
+});
+
+/* ============================================================================
+   8. نظام التصادم وحلقة اللعبة الرئيسية (60 FPS)
+============================================================================ */
+function isBlocked(x, z) {
+  const r = 0.32;
+  for (const b of obstacles) {
+    if (x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z) return true;
+  }
+  if (!doorOpen && x + r > doorBox.min.x && x - r < doorBox.max.x && z + r > doorBox.min.z && z - r < doorBox.max.z) {
+    return true;
+  }
+  return false;
+}
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now() / 1000;
+
+  // دوران خفيف للمقتنيات
+  if (!hasKey) keyGroup.rotation.y += dt * 1.8;
+  if (!hasBattery) batteryGroup.rotation.y -= dt * 1.5;
+
+  // وميض لمبة الممر
+  hallLight.intensity = 14 + Math.sin(now * 17) * Math.sin(now * 5.3) * 6;
+
+  if (state === 'menu') {
+    camera.position.set(Math.sin(now * 0.25) * 1.2, 1.8, 6.8);
+    camera.lookAt(0, 1.4, -4);
+    flashlight.position.copy(camera.position);
+    flashlight.target.position.set(0, 1.2, -5);
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (state === 'playing') {
+    // دوران بالكيبورد
+    if (keys.turnL) yaw += 2.0 * dt;
+    if (keys.turnR) yaw -= 2.0 * dt;
+
+    // حساب الحركة (لوحة مفاتيح + عصا التحكم)
+    let moveZ = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) - joyY;
+    let moveX = (keys.r ? 1 : 0) - (keys.l ? 1 : 0) + joyX;
+    const moving = Math.hypot(moveX, moveZ) > 0.1;
+
+    const isSprinting = moving && keys.sprint && stamina > 5;
+    if (isSprinting) {
+      stamina = Math.max(0, stamina - dt * 22);
+    } else {
+      stamina = Math.min(100, stamina + dt * 14);
+    }
+    staminaFill.style.width = stamina + '%';
+
+    const speed = (isSprinting ? 4.3 : 2.65) * dt;
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const delta = new THREE.Vector3().addScaledVector(forward, moveZ).addScaledVector(right, moveX);
+
+    if (delta.lengthSq() > 0.01) {
+      delta.normalize().multiplyScalar(speed);
+      const nx = camera.position.x + delta.x;
+      if (!isBlocked(nx, camera.position.z)) camera.position.x = nx;
+      const nz = camera.position.z + delta.z;
+      if (!isBlocked(camera.position.x, nz)) camera.position.z = nz;
+
+      // تأثير اهتزاز الرأس وصوت الخطوات
+      walkBob += dt * (isSprinting ? 14 : 9);
+      camera.position.y = 1.65 + Math.sin(walkBob) * (isSprinting ? 0.065 : 0.038);
+      stepTimer -= dt;
+      if (stepTimer <= 0) {
+        sfx.playFootstep(isSprinting);
+        stepTimer = isSprinting ? 0.34 : 0.52;
+      }
+    } else {
+      camera.position.y += (1.65 - camera.position.y) * dt * 8;
+    }
+
+    // استهلاك البطارية ووميض المصباح
+    if (flashOn) {
+      battery = Math.max(0, battery - dt * 1.15);
+      batteryFill.style.width = battery + '%';
+      const flicker = battery < 20 ? (Math.random() > 0.18 ? 1 : 0.15) : 1;
+      flashlight.intensity = 70 * (0.4 + 0.6 * (battery / 100)) * flicker;
+      if (battery <= 0) {
+        flashOn = false;
+        flashlight.visible = false;
+        flashBtn.textContent = 'مصباح: OFF';
+        showToast('نفدت البطارية!');
+      }
+    }
+
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+
+    flashlight.position.copy(camera.position);
+    const lookDir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    flashlight.target.position.copy(camera.position).addScaledVector(lookDir, 5);
+
+    // تحديث زر التفاعل ومؤشر التصويب
+    currentTarget = checkInteractable();
+    if (currentTarget) {
+      crosshair.classList.add('active');
+      useBtn.style.display = 'block';
+      const labels = {
+        key: 'أخذ المفتاح [E]',
+        note: 'قراءة الرسالة [E]',
+        battery: 'أخذ البطارية [E]',
+        door: doorOpen ? 'الباب مفتوح' : 'فتح الباب [E]'
+      };
+      useBtn.textContent = labels[currentTarget];
+    } else {
+      crosshair.classList.remove('active');
+      useBtn.style.display = 'none';
+    }
+
+    // ذكاء الكيان الغامض ومطاردته للاعب
+    if (ghostActive) {
+      ghostMat.opacity = 0.88;
+      eyeMat.opacity = 1.0;
+      const toPlayer = new THREE.Vector3().subVectors(camera.position, ghost.position);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      toPlayer.normalize();
+      ghost.position.addScaledVector(toPlayer, dt * 1.48);
+      ghost.lookAt(camera.position.x, 0, camera.position.z);
+
+      // خطر القرب: احمرار الحواف + نبض قلب متسارع
+      const danger = Math.max(0, 1 - dist / 7.5);
+      dangerOverlay.style.opacity = Math.min(0.85, danger * 0.9);
+      heartTimer -= dt;
+      if (danger > 0.2 && heartTimer <= 0) {
+        sfx.playHeartbeat();
+        heartTimer = Math.max(0.36, 1.0 - danger * 0.65);
+      }
+
+      if (dist < 1.15) {
+        state = 'gameover';
+        sfx.playScare();
+        hud.style.display = 'none';
+        lookZone.style.display = 'none';
+        document.getElementById('gameOverScreen').style.display = 'flex';
+      }
+    }
+
+    // شرط الفوز: الخروج عبر الباب الرئيسي بعد فتحه
+    if (doorOpen && camera.position.z < -10.2) {
+      state = 'win';
+      hud.style.display = 'none';
+      lookZone.style.display = 'none';
+      document.getElementById('winScreen').style.display = 'flex';
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+window.onload = () => animate();
+</script>
+</body>
+</html>
